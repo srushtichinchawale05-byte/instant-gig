@@ -1,0 +1,735 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isValidOptionalNumber(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isValidOptionalTimestamp(data, key) {
+      return !(key in data) || data[key] is timestamp;
+    }
+
+    function isValidStringList(listVal, minItems, maxItems, maxItemLen) {
+      return listVal is list
+        && listVal.size() >= minItems
+        && listVal.size() <= maxItems
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= maxItemLen));
+    }
+
+    // --- Validation Blueprints ---
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'accountType', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'accountType', 'createdAt', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isStringBounded(data.email, 3, 254)
+        && data.accountType in ['employer', 'worker']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'accountType', 'displayName', 'headline', 'location',
+          'skills', 'ratingAvg', 'ratingCount', 'completedGigsCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'accountType', 'displayName', 'photoUrl', 'headline', 'location',
+          'skills', 'verifiedSkills', 'education', 'resumeSummary', 'resumeUrl', 'availability',
+          'studentVerified', 'universityName', 'classSchedule',
+          'companyName', 'industry', 'companyBio', 'website',
+          'ratingAvg', 'ratingCount', 'completedGigsCount', 'createdAt', 'updatedAt'
+        ])
+        && data.userId == request.auth.uid
+        && data.userId == userId
+        && data.accountType in ['employer', 'worker']
+        && isStringBounded(data.displayName, 1, 80)
+        && isValidOptionalString(data, 'photoUrl', 500)
+        && isStringBounded(data.headline, 1, 140)
+        && isStringBounded(data.location, 1, 100)
+        && isValidStringList(data.skills, 0, 12, 40)
+        && (!('verifiedSkills' in data) || isValidStringList(data.verifiedSkills, 0, 12, 40))
+        && isValidOptionalString(data, 'education', 160)
+        && isValidOptionalString(data, 'resumeSummary', 1500)
+        && isValidOptionalString(data, 'resumeUrl', 500)
+        && isValidOptionalString(data, 'availability', 80)
+        && isValidOptionalBool(data, 'studentVerified')
+        && isValidOptionalString(data, 'universityName', 100)
+        && isValidOptionalString(data, 'classSchedule', 140)
+        && isValidOptionalString(data, 'companyName', 100)
+        && isValidOptionalString(data, 'industry', 80)
+        && isValidOptionalString(data, 'companyBio', 1200)
+        && isValidOptionalString(data, 'website', 300)
+        && data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5
+        && data.ratingCount is int && data.ratingCount >= 0
+        && data.completedGigsCount is int && data.completedGigsCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGig(data) {
+      return data.keys().hasAll([
+          'ticketCode', 'employerId', 'employerName', 'companyName', 'title', 'category',
+          'description', 'budgetType', 'budgetAmount', 'durationLabel', 'durationUnit',
+          'durationValue', 'workMode', 'location', 'skills', 'status', 'applicantsCount',
+          'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ticketCode', 'employerId', 'employerName', 'companyName', 'employerPhotoUrl',
+          'title', 'category', 'description', 'budgetType', 'budgetAmount',
+          'durationLabel', 'durationUnit', 'durationValue', 'workMode', 'location',
+          'skills', 'status', 'selectedWorkerId', 'selectedApplicationId', 'applicantsCount',
+          'escrowStatus', 'escrowAmount', 'checkInCode', 'checkedInAt', 'checkedOutAt',
+          'studentFriendly', 'scheduleFit', 'startTimeLabel', 'rebookedFromGigId',
+          'isDemo', 'createdAt', 'updatedAt'
+        ])
+        && isStringBounded(data.ticketCode, 3, 24)
+        && data.ticketCode.matches('^GIG-[A-Z0-9\\-]+$')
+        && isValidId(data.employerId)
+        && isStringBounded(data.employerName, 1, 80)
+        && isStringBounded(data.companyName, 1, 100)
+        && isValidOptionalString(data, 'employerPhotoUrl', 500)
+        && isStringBounded(data.title, 3, 120)
+        && isStringBounded(data.category, 2, 60)
+        && isStringBounded(data.description, 10, 3000)
+        && data.budgetType in ['fixed', 'hourly']
+        && data.budgetAmount is number && data.budgetAmount > 0 && data.budgetAmount <= 100000
+        && isStringBounded(data.durationLabel, 2, 40)
+        && data.durationUnit in ['hours', 'days', 'weeks']
+        && data.durationValue is int && data.durationValue >= 1 && data.durationValue <= 90
+        && data.workMode in ['remote', 'hybrid', 'on-site']
+        && isStringBounded(data.location, 1, 100)
+        && isValidStringList(data.skills, 1, 8, 40)
+        && data.status in ['open', 'in_progress', 'completed', 'cancelled']
+        && isValidOptionalString(data, 'selectedWorkerId', 128)
+        && isValidOptionalString(data, 'selectedApplicationId', 128)
+        && data.applicantsCount is int && data.applicantsCount >= 0
+        && (!('escrowStatus' in data) || data.escrowStatus in ['unfunded', 'held', 'released'])
+        && isValidOptionalNumber(data, 'escrowAmount', 0, 100000)
+        && isValidOptionalString(data, 'checkInCode', 12)
+        && isValidOptionalTimestamp(data, 'checkedInAt')
+        && isValidOptionalTimestamp(data, 'checkedOutAt')
+        && isValidOptionalBool(data, 'studentFriendly')
+        && isValidOptionalString(data, 'scheduleFit', 80)
+        && isValidOptionalString(data, 'startTimeLabel', 80)
+        && isValidOptionalString(data, 'rebookedFromGigId', 128)
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAvailabilitySlot(data) {
+      return data.keys().hasAll([
+          'workerId', 'workerName', 'workerHeadline', 'workerSkills', 'title',
+          'slotDateLabel', 'timeWindow', 'durationHours', 'hourlyRate',
+          'workMode', 'location', 'studentFriendly', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workerId', 'workerName', 'workerPhotoUrl', 'workerHeadline', 'workerEducation',
+          'workerSkills', 'title', 'slotDateLabel', 'timeWindow', 'durationHours',
+          'hourlyRate', 'workMode', 'location', 'studentFriendly', 'status',
+          'bookedByEmployerId', 'bookedByCompanyName', 'bookedGigId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workerId)
+        && isStringBounded(data.workerName, 1, 80)
+        && isValidOptionalString(data, 'workerPhotoUrl', 500)
+        && isStringBounded(data.workerHeadline, 1, 140)
+        && isValidOptionalString(data, 'workerEducation', 160)
+        && isValidStringList(data.workerSkills, 0, 12, 40)
+        && isStringBounded(data.title, 3, 120)
+        && isStringBounded(data.slotDateLabel, 2, 60)
+        && isStringBounded(data.timeWindow, 2, 60)
+        && data.durationHours is int && data.durationHours >= 1 && data.durationHours <= 40
+        && data.hourlyRate is number && data.hourlyRate > 0 && data.hourlyRate <= 5000
+        && data.workMode in ['remote', 'hybrid', 'on-site']
+        && isStringBounded(data.location, 1, 100)
+        && data.studentFriendly is bool
+        && data.status in ['available', 'booked', 'cancelled']
+        && isValidOptionalString(data, 'bookedByEmployerId', 128)
+        && isValidOptionalString(data, 'bookedByCompanyName', 100)
+        && isValidOptionalString(data, 'bookedGigId', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data) {
+      return data.keys().hasAll([
+          'gigId', 'gigTitle', 'ticketCode', 'employerId', 'companyName',
+          'workerId', 'workerName', 'workerHeadline', 'workerSkills',
+          'coverNote', 'proposedRate', 'availabilityNote', 'status',
+          'employerReviewed', 'workerReviewed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'gigId', 'gigTitle', 'ticketCode', 'employerId', 'companyName',
+          'workerId', 'workerName', 'workerPhotoUrl', 'workerHeadline',
+          'workerEducation', 'workerResumeSummary', 'workerSkills',
+          'coverNote', 'proposedRate', 'availabilityNote', 'status',
+          'employerReviewed', 'workerReviewed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.gigId)
+        && isStringBounded(data.gigTitle, 1, 120)
+        && isStringBounded(data.ticketCode, 3, 24)
+        && isValidId(data.employerId)
+        && isStringBounded(data.companyName, 1, 100)
+        && isValidId(data.workerId)
+        && isStringBounded(data.workerName, 1, 80)
+        && isValidOptionalString(data, 'workerPhotoUrl', 500)
+        && isStringBounded(data.workerHeadline, 1, 140)
+        && isValidOptionalString(data, 'workerEducation', 160)
+        && isValidOptionalString(data, 'workerResumeSummary', 1500)
+        && isValidStringList(data.workerSkills, 0, 12, 40)
+        && isStringBounded(data.coverNote, 5, 1200)
+        && data.proposedRate is number && data.proposedRate > 0 && data.proposedRate <= 100000
+        && isStringBounded(data.availabilityNote, 2, 120)
+        && data.status in ['applied', 'under_review', 'selected', 'rejected', 'completed']
+        && data.employerReviewed is bool
+        && data.workerReviewed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedGig(data, saveId) {
+      return data.keys().hasAll([
+          'workerId', 'gigId', 'gigTitle', 'ticketCode', 'companyName',
+          'budgetAmount', 'budgetType', 'durationLabel', 'workMode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'workerId', 'gigId', 'gigTitle', 'ticketCode', 'companyName',
+          'budgetAmount', 'budgetType', 'durationLabel', 'workMode', 'createdAt'
+        ])
+        && data.workerId == request.auth.uid
+        && isValidId(data.gigId)
+        && saveId == (request.auth.uid + '_' + data.gigId)
+        && isStringBounded(data.gigTitle, 1, 120)
+        && isStringBounded(data.ticketCode, 3, 24)
+        && isStringBounded(data.companyName, 1, 100)
+        && data.budgetAmount is number && data.budgetAmount > 0 && data.budgetAmount <= 100000
+        && data.budgetType in ['fixed', 'hourly']
+        && isStringBounded(data.durationLabel, 2, 40)
+        && data.workMode in ['remote', 'hybrid', 'on-site']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll([
+          'gigId', 'applicationId', 'ticketCode', 'gigTitle', 'reviewerId',
+          'reviewerName', 'reviewerAccountType', 'targetUserId', 'rating', 'comment', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'gigId', 'applicationId', 'ticketCode', 'gigTitle', 'reviewerId',
+          'reviewerName', 'reviewerAccountType', 'targetUserId', 'rating', 'comment', 'createdAt'
+        ])
+        && isValidId(data.gigId)
+        && isValidId(data.applicationId)
+        && isStringBounded(data.ticketCode, 3, 24)
+        && isStringBounded(data.gigTitle, 1, 120)
+        && data.reviewerId == request.auth.uid
+        && isStringBounded(data.reviewerName, 1, 80)
+        && data.reviewerAccountType in ['employer', 'worker']
+        && isValidId(data.targetUserId)
+        && data.targetUserId != data.reviewerId
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && isStringBounded(data.comment, 3, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll([
+          'workerId', 'employerId', 'employerName', 'companyName',
+          'highlightTag', 'endorsement', 'isPublic', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'workerId', 'employerId', 'employerName', 'companyName',
+          'gigId', 'gigTitle', 'highlightTag', 'endorsement', 'isPublic', 'createdAt'
+        ])
+        && isValidId(data.workerId)
+        && isValidId(data.employerId)
+        && data.employerId == request.auth.uid
+        && data.workerId != data.employerId
+        && isStringBounded(data.employerName, 1, 80)
+        && isStringBounded(data.companyName, 1, 100)
+        && isValidOptionalString(data, 'gigId', 128)
+        && isValidOptionalString(data, 'gigTitle', 120)
+        && isStringBounded(data.highlightTag, 2, 40)
+        && isStringBounded(data.endorsement, 10, 600)
+        && data.isPublic is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedSearch(data) {
+      return data.keys().hasAll([
+          'userId', 'label', 'category', 'workMode', 'durationUnit',
+          'studentOnly', 'notifyEnabled', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'label', 'query', 'category', 'workMode', 'durationUnit',
+          'maxDurationDays', 'studentOnly', 'notifyEnabled', 'createdAt'
+        ])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isStringBounded(data.label, 2, 100)
+        && isValidOptionalString(data, 'query', 80)
+        && isStringBounded(data.category, 2, 60)
+        && data.workMode in ['all', 'remote', 'hybrid', 'on-site']
+        && data.durationUnit in ['all', 'hours', 'days', 'weeks']
+        && (!('maxDurationDays' in data) || (data.maxDurationDays is int && data.maxDurationDays >= 1 && data.maxDurationDays <= 90))
+        && data.studentOnly is bool
+        && data.notifyEnabled is bool
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Private User Accounts (PII isolated strictly to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['accountType', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Public Lean Profiles (Zero PII)
+    match /profiles/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if resource.data.accountType in ['employer', 'worker'];
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().ratingAvg == 0
+        && incoming().ratingCount == 0
+        && incoming().completedGigsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().ratingAvg == existing().ratingAvg
+        && incoming().ratingCount == existing().ratingCount
+        && incoming().completedGigsCount == existing().completedGigsCount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'accountType', 'displayName', 'photoUrl', 'headline', 'location',
+          'skills', 'verifiedSkills', 'education', 'resumeSummary', 'resumeUrl', 'availability',
+          'studentVerified', 'universityName', 'classSchedule',
+          'companyName', 'industry', 'companyBio', 'website', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 3. Gig Tickets
+    match /gigs/{gigId} {
+      allow get: if isValidId(gigId);
+      allow list: if resource.data.status in ['open', 'in_progress', 'completed']
+        || (isSignedIn() && resource.data.employerId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(gigId)
+        && isValidGig(incoming())
+        && incoming().employerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().status == 'open'
+            && incoming().applicantsCount == 0
+            && !('selectedWorkerId' in incoming())
+            && !('selectedApplicationId' in incoming())
+          )
+          ||
+          (
+            incoming().status == 'in_progress'
+            && 'selectedWorkerId' in incoming()
+            && 'selectedApplicationId' in incoming()
+            && incoming().escrowStatus == 'held'
+          )
+        );
+
+      allow update: if isVerified()
+        && isValidId(gigId)
+        && isValidGig(incoming())
+        && incoming().employerId == existing().employerId
+        && incoming().ticketCode == existing().ticketCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Employer updates gig details while open
+          (
+            existing().employerId == request.auth.uid
+            && existing().status == 'open'
+            && incoming().status == 'open'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'category', 'description', 'budgetType', 'budgetAmount',
+              'durationLabel', 'durationUnit', 'durationValue', 'workMode',
+              'location', 'skills', 'studentFriendly', 'scheduleFit',
+              'startTimeLabel', 'companyName', 'employerName', 'employerPhotoUrl', 'updatedAt'
+            ])
+          )
+          ||
+          // Action B: Employer selects a worker (open -> in_progress) with Escrow Held & Check-In Code
+          (
+            existing().employerId == request.auth.uid
+            && existing().status == 'open'
+            && incoming().status == 'in_progress'
+            && 'selectedWorkerId' in incoming()
+            && 'selectedApplicationId' in incoming()
+            && incoming().escrowStatus == 'held'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'selectedWorkerId', 'selectedApplicationId',
+              'escrowStatus', 'escrowAmount', 'checkInCode', 'updatedAt'
+            ])
+          )
+          ||
+          // Action C: Employer marks gig completed (releases escrow) or cancelled
+          (
+            existing().employerId == request.auth.uid
+            && existing().status in ['open', 'in_progress']
+            && incoming().status in ['completed', 'cancelled']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'escrowStatus', 'checkedOutAt', 'updatedAt'
+            ])
+          )
+          ||
+          // Action D: Applicant count increment when a worker applies
+          (
+            existing().status == 'open'
+            && incoming().status == 'open'
+            && incoming().applicantsCount == existing().applicantsCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['applicantsCount', 'updatedAt'])
+          )
+          ||
+          // Action E: Selected worker checks in on arrival
+          (
+            existing().selectedWorkerId == request.auth.uid
+            && existing().status == 'in_progress'
+            && incoming().status == 'in_progress'
+            && !('checkedInAt' in existing())
+            && incoming().checkedInAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['checkedInAt', 'updatedAt'])
+          )
+          ||
+          // Action F: Selected worker checks out to trigger completion & escrow release
+          (
+            existing().selectedWorkerId == request.auth.uid
+            && existing().status == 'in_progress'
+            && ('checkedInAt' in existing())
+            && incoming().status == 'completed'
+            && incoming().escrowStatus == 'released'
+            && incoming().checkedOutAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'escrowStatus', 'checkedOutAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(gigId)
+        && existing().employerId == request.auth.uid
+        && existing().status == 'open'
+        && existing().applicantsCount == 0;
+    }
+
+    // 4. Instant-Book Availability Slots
+    match /availabilitySlots/{slotId} {
+      allow get: if isValidId(slotId);
+      allow list: if resource.data.status in ['available', 'booked']
+        || (isSignedIn() && resource.data.workerId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(slotId)
+        && isValidAvailabilitySlot(incoming())
+        && incoming().workerId == request.auth.uid
+        && incoming().status == 'available'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(slotId)
+        && isValidAvailabilitySlot(incoming())
+        && incoming().workerId == existing().workerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Worker cancels own available slot
+          (
+            existing().workerId == request.auth.uid
+            && existing().status == 'available'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action B: Employer books available slot directly
+          (
+            existing().status == 'available'
+            && incoming().status == 'booked'
+            && incoming().bookedByEmployerId == request.auth.uid
+            && 'bookedGigId' in incoming()
+            && existsAfter(/databases/$(database)/documents/gigs/$(incoming().bookedGigId))
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'bookedByEmployerId', 'bookedByCompanyName', 'bookedGigId', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(slotId)
+        && existing().workerId == request.auth.uid
+        && existing().status == 'available';
+    }
+
+    // 5. Applications
+    match /applications/{applicationId} {
+      allow get: if isSignedIn()
+        && isValidId(applicationId)
+        && (existing().workerId == request.auth.uid || existing().employerId == request.auth.uid);
+
+      allow list: if isSignedIn()
+        && (resource.data.workerId == request.auth.uid || resource.data.employerId == request.auth.uid);
+
+      allow create: if isVerified()
+        && isValidId(applicationId)
+        && isValidApplication(incoming())
+        && incoming().employerReviewed == false
+        && incoming().workerReviewed == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Worker submits application to an open gig
+          (
+            incoming().workerId == request.auth.uid
+            && incoming().status == 'applied'
+            && exists(/databases/$(database)/documents/gigs/$(incoming().gigId))
+            && get(/databases/$(database)/documents/gigs/$(incoming().gigId)).data.status == 'open'
+            && get(/databases/$(database)/documents/gigs/$(incoming().gigId)).data.employerId == incoming().employerId
+          )
+          ||
+          // Employer creates an instant-book or rebook selected application atomically with gig
+          (
+            incoming().employerId == request.auth.uid
+            && incoming().status == 'selected'
+            && existsAfter(/databases/$(database)/documents/gigs/$(incoming().gigId))
+          )
+        );
+
+      allow update: if isVerified()
+        && isValidId(applicationId)
+        && isValidApplication(incoming())
+        && incoming().gigId == existing().gigId
+        && incoming().employerId == existing().employerId
+        && incoming().workerId == existing().workerId
+        && incoming().ticketCode == existing().ticketCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action A: Employer moves application through review workflow
+          (
+            existing().employerId == request.auth.uid
+            && existing().status in ['applied', 'under_review']
+            && incoming().status in ['under_review', 'selected', 'rejected']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action B: Employer or checked-out worker marks selected application completed
+          (
+            (
+              existing().employerId == request.auth.uid
+              || (
+                existing().workerId == request.auth.uid
+                && getAfter(/databases/$(database)/documents/gigs/$(existing().gigId)).data.status == 'completed'
+              )
+            )
+            && existing().status == 'selected'
+            && incoming().status == 'completed'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action C: Employer marks employerReviewed after completion
+          (
+            existing().employerId == request.auth.uid
+            && existing().status == 'completed'
+            && existing().employerReviewed == false
+            && incoming().employerReviewed == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['employerReviewed', 'updatedAt'])
+          )
+          ||
+          // Action D: Worker marks workerReviewed after completion
+          (
+            existing().workerId == request.auth.uid
+            && existing().status == 'completed'
+            && existing().workerReviewed == false
+            && incoming().workerReviewed == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['workerReviewed', 'updatedAt'])
+          )
+          ||
+          // Action E: Worker edits pitch while still in 'applied' status
+          (
+            existing().workerId == request.auth.uid
+            && existing().status == 'applied'
+            && incoming().status == 'applied'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['coverNote', 'proposedRate', 'availabilityNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerified()
+        && isValidId(applicationId)
+        && existing().workerId == request.auth.uid
+        && existing().status == 'applied';
+    }
+
+    // 6. Saved Gigs (Worker bookmarks)
+    match /savedGigs/{saveId} {
+      allow get: if isSignedIn()
+        && isValidId(saveId)
+        && existing().workerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.workerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(saveId)
+        && isValidSavedGig(incoming(), saveId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/gigs/$(incoming().gigId));
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(saveId)
+        && existing().workerId == request.auth.uid;
+    }
+
+    // 7. Reviews (Immutable mutual trust records)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if resource.data.rating >= 1 && resource.data.rating <= 5;
+
+      allow create: if isVerified()
+        && isValidId(reviewId)
+        && isValidReview(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/applications/$(incoming().applicationId))
+        && get(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.status == 'completed'
+        && get(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.gigId == incoming().gigId
+        && (
+          (
+            incoming().reviewerAccountType == 'employer'
+            && get(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.employerId == request.auth.uid
+            && get(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.workerId == incoming().targetUserId
+          )
+          ||
+          (
+            incoming().reviewerAccountType == 'worker'
+            && get(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.workerId == request.auth.uid
+            && get(/databases/$(database)/documents/applications/$(incoming().applicationId)).data.employerId == incoming().targetUserId
+          )
+        );
+
+      allow update, delete: if false;
+    }
+
+    // 8. Employer Recommendations (Written endorsements on worker profiles)
+    match /recommendations/{recId} {
+      allow get: if isValidId(recId);
+      allow list: if resource.data.isPublic == true;
+
+      allow create: if isVerified()
+        && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/profiles/$(incoming().workerId));
+
+      allow update: if false;
+
+      allow delete: if isVerified()
+        && isValidId(recId)
+        && existing().employerId == request.auth.uid;
+    }
+
+    // 9. Saved Searches & Job Alerts (Private to owner)
+    match /savedSearches/{searchId} {
+      allow get: if isSignedIn()
+        && isValidId(searchId)
+        && existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && resource.data.userId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(searchId)
+        && isValidSavedSearch(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(searchId)
+        && isOwner(existing().userId)
+        && isValidSavedSearch(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['notifyEnabled', 'label']);
+
+      allow delete: if isVerified()
+        && isValidId(searchId)
+        && existing().userId == request.auth.uid;
+    }
+  }
+}

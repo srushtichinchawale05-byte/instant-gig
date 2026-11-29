@@ -1,0 +1,8 @@
+{
+  "name": "InstantGig",
+  "description": "Fast-turnaround short-term gig marketplace connecting employers and skilled workers with job-ticket workflows, live application tracking, and mutual ratings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

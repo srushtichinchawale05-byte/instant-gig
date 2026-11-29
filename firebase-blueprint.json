@@ -1,0 +1,285 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account record storing email PII and chosen account type.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "accountType": { "type": "string", "enum": ["employer", "worker"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "accountType", "createdAt", "updatedAt"]
+    },
+    "Profile": {
+      "title": "Profile",
+      "description": "Public lean worker or employer profile without private PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountType": { "type": "string", "enum": ["employer", "worker"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "headline": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "skills": { "type": "array" },
+        "verifiedSkills": { "type": "array" },
+        "education": { "type": "string", "maxLength": 160 },
+        "resumeSummary": { "type": "string", "maxLength": 1500 },
+        "resumeUrl": { "type": "string", "maxLength": 500 },
+        "availability": { "type": "string", "maxLength": 80 },
+        "studentVerified": { "type": "boolean" },
+        "universityName": { "type": "string", "maxLength": 100 },
+        "classSchedule": { "type": "string", "maxLength": 140 },
+        "companyName": { "type": "string", "maxLength": 100 },
+        "industry": { "type": "string", "maxLength": 80 },
+        "companyBio": { "type": "string", "maxLength": 1200 },
+        "website": { "type": "string", "maxLength": 300 },
+        "ratingAvg": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "completedGigsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "accountType", "displayName", "headline", "location",
+        "skills", "ratingAvg", "ratingCount", "completedGigsCount", "createdAt", "updatedAt"
+      ]
+    },
+    "Gig": {
+      "title": "Gig",
+      "description": "Short-term gig ticket posted by an employer with optional escrow-lite and check-in code.",
+      "type": "object",
+      "properties": {
+        "ticketCode": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^GIG-[A-Z0-9\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "employerPhotoUrl": { "type": "string", "maxLength": 500 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "budgetType": { "type": "string", "enum": ["fixed", "hourly"] },
+        "budgetAmount": { "type": "number" },
+        "durationLabel": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "durationUnit": { "type": "string", "enum": ["hours", "days", "weeks"] },
+        "durationValue": { "type": "integer" },
+        "workMode": { "type": "string", "enum": ["remote", "hybrid", "on-site"] },
+        "location": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "skills": { "type": "array" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "completed", "cancelled"] },
+        "selectedWorkerId": { "type": "string", "maxLength": 128 },
+        "selectedApplicationId": { "type": "string", "maxLength": 128 },
+        "applicantsCount": { "type": "integer" },
+        "escrowStatus": { "type": "string", "enum": ["unfunded", "held", "released"] },
+        "escrowAmount": { "type": "number" },
+        "checkInCode": { "type": "string", "maxLength": 12 },
+        "checkedInAt": { "type": "string", "format": "date-time" },
+        "checkedOutAt": { "type": "string", "format": "date-time" },
+        "studentFriendly": { "type": "boolean" },
+        "scheduleFit": { "type": "string", "maxLength": 80 },
+        "startTimeLabel": { "type": "string", "maxLength": 80 },
+        "rebookedFromGigId": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ticketCode", "employerId", "employerName", "companyName", "title", "category",
+        "description", "budgetType", "budgetAmount", "durationLabel", "durationUnit",
+        "durationValue", "workMode", "location", "skills", "status", "applicantsCount",
+        "isDemo", "createdAt", "updatedAt"
+      ]
+    },
+    "AvailabilitySlot": {
+      "title": "AvailabilitySlot",
+      "description": "Worker instant-book time slot that employers can book directly without waiting.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "workerPhotoUrl": { "type": "string", "maxLength": 500 },
+        "workerHeadline": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "workerEducation": { "type": "string", "maxLength": 160 },
+        "workerSkills": { "type": "array" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "slotDateLabel": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "timeWindow": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "durationHours": { "type": "integer" },
+        "hourlyRate": { "type": "number" },
+        "workMode": { "type": "string", "enum": ["remote", "hybrid", "on-site"] },
+        "location": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "studentFriendly": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["available", "booked", "cancelled"] },
+        "bookedByEmployerId": { "type": "string", "maxLength": 128 },
+        "bookedByCompanyName": { "type": "string", "maxLength": 100 },
+        "bookedGigId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workerId", "workerName", "workerHeadline", "workerSkills", "title",
+        "slotDateLabel", "timeWindow", "durationHours", "hourlyRate",
+        "workMode", "location", "studentFriendly", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "Application": {
+      "title": "Application",
+      "description": "Worker application to a gig with explicit lifecycle tracking.",
+      "type": "object",
+      "properties": {
+        "gigId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gigTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ticketCode": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "workerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "workerPhotoUrl": { "type": "string", "maxLength": 500 },
+        "workerHeadline": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "workerEducation": { "type": "string", "maxLength": 160 },
+        "workerResumeSummary": { "type": "string", "maxLength": 1500 },
+        "workerSkills": { "type": "array" },
+        "coverNote": { "type": "string", "minLength": 5, "maxLength": 1200 },
+        "proposedRate": { "type": "number" },
+        "availabilityNote": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["applied", "under_review", "selected", "rejected", "completed"] },
+        "employerReviewed": { "type": "boolean" },
+        "workerReviewed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "gigId", "gigTitle", "ticketCode", "employerId", "companyName",
+        "workerId", "workerName", "workerHeadline", "workerSkills",
+        "coverNote", "proposedRate", "availabilityNote", "status",
+        "employerReviewed", "workerReviewed", "createdAt", "updatedAt"
+      ]
+    },
+    "SavedGig": {
+      "title": "SavedGig",
+      "description": "Bookmarked gig ticket saved by a worker.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gigId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gigTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ticketCode": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "budgetAmount": { "type": "number" },
+        "budgetType": { "type": "string", "enum": ["fixed", "hourly"] },
+        "durationLabel": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "workMode": { "type": "string", "enum": ["remote", "hybrid", "on-site"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workerId", "gigId", "gigTitle", "ticketCode", "companyName",
+        "budgetAmount", "budgetType", "durationLabel", "workMode", "createdAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Immutable mutual post-completion rating and review between employer and worker.",
+      "type": "object",
+      "properties": {
+        "gigId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "applicationId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ticketCode": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "gigTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reviewerAccountType": { "type": "string", "enum": ["employer", "worker"] },
+        "targetUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 3, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "gigId", "applicationId", "ticketCode", "gigTitle", "reviewerId",
+        "reviewerName", "reviewerAccountType", "targetUserId", "rating", "comment", "createdAt"
+      ]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "Short written employer endorsement displayed on a worker profile.",
+      "type": "object",
+      "properties": {
+        "workerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "gigId": { "type": "string", "maxLength": 128 },
+        "gigTitle": { "type": "string", "maxLength": 120 },
+        "highlightTag": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "endorsement": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "workerId", "employerId", "employerName", "companyName",
+        "highlightTag", "endorsement", "isPublic", "createdAt"
+      ]
+    },
+    "SavedSearchAlert": {
+      "title": "SavedSearchAlert",
+      "description": "Worker saved search criteria with job alert notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "query": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "workMode": { "type": "string", "enum": ["all", "remote", "hybrid", "on-site"] },
+        "durationUnit": { "type": "string", "enum": ["all", "hours", "days", "weeks"] },
+        "maxDurationDays": { "type": "integer" },
+        "studentOnly": { "type": "boolean" },
+        "notifyEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "label", "category", "workMode", "durationUnit",
+        "studentOnly", "notifyEnabled", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account documents containing email PII and accountType."
+    },
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/Profile" },
+      "description": "Public lean employer and worker profiles without PII."
+    },
+    "/gigs/{gigId}": {
+      "schema": { "$ref": "#/entities/Gig" },
+      "description": "Short-term gig tickets posted by employers."
+    },
+    "/availabilitySlots/{slotId}": {
+      "schema": { "$ref": "#/entities/AvailabilitySlot" },
+      "description": "Instant-book availability slots published by workers."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/Application" },
+      "description": "Worker applications to gig tickets with lifecycle status."
+    },
+    "/savedGigs/{saveId}": {
+      "schema": { "$ref": "#/entities/SavedGig" },
+      "description": "Saved gig bookmarks owned by individual workers."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Immutable ratings and reviews created after gig completion."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/Recommendation" },
+      "description": "Written employer endorsements displayed on worker profiles."
+    },
+    "/savedSearches/{searchId}": {
+      "schema": { "$ref": "#/entities/SavedSearchAlert" },
+      "description": "Saved search filters and job alert preferences owned by users."
+    }
+  }
+}
